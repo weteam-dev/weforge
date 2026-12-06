@@ -37,6 +37,8 @@ async function startApi(t: TestContext) {
         ...process.env,
         DATABASE_URL: connectionString,
         API_PORT: String(address.port),
+        GITHUB_CLIENT_ID: "",
+        GITHUB_CLIENT_SECRET: "",
       },
       stdio: ["ignore", "ignore", "pipe"],
     },
@@ -64,6 +66,16 @@ async function startApi(t: TestContext) {
   }
   throw new Error("API did not become live. " + errorLog);
 }
+
+test("the API serves health when GitHub login is disabled", async (t) => {
+  const { origin } = await startApi(t);
+  const session = await fetch(origin + "/api/v1/auth/session");
+  assert.equal(session.status, 503);
+  assert.equal((await session.json()).code, "UNAVAILABLE");
+  const health = await fetch(origin + "/api/healthz");
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: "ok" });
+});
 
 test(
   "two clients recover acknowledged edits after a disconnect and API restart, and respect role changes",

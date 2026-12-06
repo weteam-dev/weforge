@@ -3,11 +3,26 @@ SELECT pg_advisory_xact_lock(hashtextextended('weforge_collab.bootstrap', 0));
 
 CREATE SCHEMA IF NOT EXISTS weforge_collab;
 
+CREATE TABLE IF NOT EXISTS weforge_collab.oauth_attempts (
+    state_hash bytea PRIMARY KEY CHECK (octet_length(state_hash) = 32),
+    browser_hash bytea NOT NULL CHECK (octet_length(browser_hash) = 32),
+    verifier text NOT NULL,
+    expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS oauth_attempts_expiry ON weforge_collab.oauth_attempts (expires_at);
+
+CREATE TABLE IF NOT EXISTS weforge_collab.github_users (
+    user_id uuid PRIMARY KEY,
+    github_id bigint NOT NULL UNIQUE CHECK (github_id > 0),
+    login text NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS weforge_collab.sessions (
     token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32),
     user_id uuid NOT NULL,
     expires_at timestamptz NOT NULL
 );
+CREATE INDEX IF NOT EXISTS sessions_expiry ON weforge_collab.sessions (expires_at);
 
 CREATE TABLE IF NOT EXISTS weforge_collab.memberships (
     workspace_id uuid NOT NULL,

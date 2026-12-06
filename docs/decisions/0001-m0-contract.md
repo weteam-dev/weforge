@@ -17,7 +17,7 @@ API 和 Runner 都绑定本机回环地址。Vite 同源代理 `/api`，浏览�
 
 ## 身份与文件
 
-开发和部署使用各自的 GitHub OAuth App。开发回调预留 `http://127.0.0.1:3001/api/v1/auth/github/callback`，用一次性 state 绑定发起登录的浏览器。GitHub 组织成员检查计划使用 `read:org`，仅接受目标组织内 active 成员。OAuth token 留在服务端。应用自行签发不透明会话 cookie 并在数据库保存可撤销的会话，使用 HttpOnly 和 SameSite=Lax，HTTPS 部署启用 Secure。
+开发和部署使用各自的 GitHub OAuth App。本地回调使用网页的同源代理 `http://127.0.0.1:5173/api/v1/auth/github/callback`。服务端使用 `read:org` 检查目标组织成员身份，只有状态为 `active` 的成员能建立会话。接口、有效期和故障处理见[登录与会话](0003-github-session.md)。
 
 | 能力 | owner | editor | viewer |
 | --- | --- | --- | --- |
