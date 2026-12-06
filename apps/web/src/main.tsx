@@ -6,6 +6,7 @@ import {
   healthPaths,
   type ApiReadiness,
 } from "@weforge/protocol";
+import { Account } from "./account";
 import "./style.css";
 
 type Status =
@@ -65,8 +66,11 @@ function App() {
     <>
       <header className="topbar">
         <div className="topbar-content">
-          <Activity aria-hidden="true" size={20} />
-          <span>WeForge</span>
+          <div className="topbar-brand">
+            <Activity aria-hidden="true" size={20} />
+            <span>WeForge</span>
+          </div>
+          <Account />
         </div>
       </header>
       <main>
