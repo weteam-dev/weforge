@@ -41,7 +41,17 @@ WeForge 当前处于项目启动阶段。先阅读 [README](README.md)、[架构
 - 权限逻辑分别验证 HTTP、协作 WebSocket、终端和预览。
 - 文档变更检查相对链接与描述一致性即可。
 
-工程骨架建立后，将实际检查命令补入这里和 CI；当前仓库没有应用测试或启动命令。
+按 [README](README.md#本地启动) 启动服务后，在仓库根目录运行：
+
+```sh
+npm run format:check
+npm run typecheck
+npm run build
+go -C services/runner vet ./...
+npm run test:health
+```
+
+健康检查测试默认要求 PostgreSQL 和 Runner 都可用。模拟数据库断开时设置 `EXPECT_DATABASE=0`，模拟 Runner 断开时设置 `EXPECT_RUNNER=0`，再运行 `npm run test:health`。CI 也会验证数据库断开及两个依赖同时断开的情况。
 
 ## PR 完成标准
 
