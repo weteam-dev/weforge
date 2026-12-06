@@ -6,7 +6,11 @@ export default defineConfig(({ mode }) => {
   const envDir = fileURLToPath(new URL("../../infra/dev", import.meta.url));
   const env = loadEnv(mode, envDir, ["API_PORT"]);
   const proxy = {
-    "/api": `http://127.0.0.1:${env.API_PORT || "3001"}`,
+    "/api": {
+      target: `http://127.0.0.1:${env.API_PORT || "3001"}`,
+      ws: true,
+      changeOrigin: false,
+    },
   };
 
   return {

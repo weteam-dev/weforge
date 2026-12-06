@@ -8,9 +8,12 @@
   },
   "dependencies": {
     "@weforge/protocol": "0.1.0",
-    "pg": "^8.16.0"
+    "pg": "^8.16.0",
+    "ws": "^8.23.1",
+    "yjs": "^13.6.33"
   },
   "devDependencies": {
-    "@types/pg": "^8.15.0"
+    "@types/pg": "^8.15.0",
+    "@types/ws": "^8.18.2"
   }
 }

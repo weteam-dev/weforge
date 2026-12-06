@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/health.ts",
+  "exports": {
+    ".": "./src/health.ts",
+    "./collab": "./src/collab.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p ."
   },
