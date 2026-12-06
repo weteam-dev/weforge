@@ -38,9 +38,14 @@ jobs:
           docker compose --env-file infra/dev/.env -f infra/dev/compose.yaml up -d --wait
           "$RUNNER_TEMP/weforge-runner" > "$RUNNER_TEMP/weforge-runner.log" 2>&1 &
           echo "$!" > "$RUNNER_TEMP/weforge-runner.pid"
-          npm run start:server > "$RUNNER_TEMP/weforge-api.log" 2>&1 &
+          node --env-file=infra/dev/.env apps/server/src/index.ts > "$RUNNER_TEMP/weforge-api.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/weforge-api.pid"
           curl --fail --silent --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:3001/api/readyz
       - run: npm run test:health
+      - name: Verify collaboration and recovery after restarting the API
+        env:
+          TEST_DATABASE_URL: postgresql://weforge:weforge-dev@127.0.0.1:5432/weforge
+        run: npm run test:collab
       - name: Verify database outage
         run: |
           docker compose --env-file infra/dev/.env -f infra/dev/compose.yaml stop postgres
@@ -49,10 +54,18 @@ jobs:
         run: |
           kill "$(cat "$RUNNER_TEMP/weforge-runner.pid")"
           EXPECT_DATABASE=0 EXPECT_RUNNER=0 npm run test:health
+      - name: Verify the development launcher restores readiness
+        run: |
+          kill "$(cat "$RUNNER_TEMP/weforge-api.pid")"
+          node scripts/dev.mjs > "$RUNNER_TEMP/weforge-dev.log" 2>&1 &
+          dev_pid=$!
+          trap 'kill "$dev_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:5173/api/readyz
+          npm run test:health
       - name: Show service logs on failure
         if: failure()
         run: |
-          tail -100 "$RUNNER_TEMP/weforge-api.log" "$RUNNER_TEMP/weforge-runner.log" || true
+          tail -100 "$RUNNER_TEMP/weforge-api.log" "$RUNNER_TEMP/weforge-runner.log" "$RUNNER_TEMP/weforge-dev.log" || true
           docker compose -f infra/dev/compose.yaml logs --tail 100
       - name: Stop PostgreSQL
         if: always()

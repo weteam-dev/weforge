@@ -4,36 +4,24 @@
 
 发一个链接，团队成员就能进入同一个工作区，一起编辑代码、打开终端、运行服务和查看预览。WeForge 的工程重点是协作一致性、运行环境管理，以及故障发生后的可恢复性。
 
-> 当前阶段：M0 工程骨架。本地可启动服务状态页、API、Go Runner 和 PostgreSQL。下文的协作工作区是首版开发目标。
+> 当前已完成工程骨架和单实例协作保存服务。浏览器首页可查看服务状态，双客户端的断线重连和保存恢复已有集成测试。GitHub 登录和浏览器编辑器仍在开发计划中。
 
 ## 本地启动
 
 使用 Node.js 24、npm 11、Go 1.25，以及可运行 Linux 容器的 Docker Engine 和 Docker Compose v2。Windows 可使用 Docker Desktop 的 Linux 容器模式，Web、API 和 Go Runner 可直接在 PowerShell 中启动。
 
-在仓库根目录安装依赖，并把 `infra/dev/.env.example` 复制为 `infra/dev/.env`。示例凭据只供本地开发使用。
+在仓库根目录运行以下命令。首次启动会从示例创建 `infra/dev/.env`，启动本地 PostgreSQL、Runner、API 和网页。示例凭据只供本地开发使用。
 
 ```sh
 npm ci
-docker compose --env-file infra/dev/.env -f infra/dev/compose.yaml up -d --wait
+npm run dev
 ```
 
-在三个终端中分别运行以下命令：
-
-```sh
-go -C services/runner run .
-```
-
-```sh
-npm run dev:server
-```
-
-```sh
-npm run dev:web
-```
+按 Ctrl+C 结束网页、API 和 Runner。数据库保留在后台，下次启动可继续使用。
 
 浏览器访问终端显示的地址，默认是 `http://127.0.0.1:5173`。状态页可刷新 API、PostgreSQL 和 Runner 的检查结果。也可访问 `http://127.0.0.1:3001/api/healthz` 和 `http://127.0.0.1:3001/api/readyz`。
 
-如果已有 PostgreSQL 17，可跳过 Docker 启动步骤，将 `infra/dev/.env` 中的 `DATABASE_URL` 指向该实例。修改数据库映射端口时，同时更新 URL。Runner 读取进程环境中的 `RUNNER_PORT`。变更该端口时，在 Runner 终端设置该变量，并更新 `infra/dev/.env` 中的 `RUNNER_URL`。如果设置 `API_PORT`，Web 和 API 使用同一份本地环境配置。
+如果已有 PostgreSQL，将 `DATABASE_URL` 指向开发数据库，再运行 `npm run dev -- --external-db`。API 首次就绪检查或协作连接会创建所需表。可在 `infra/dev/.env` 配置端口，修改 `POSTGRES_PORT` 或 `RUNNER_PORT` 时同步更新对应 URL。
 
 ## 第一版做成什么
 
@@ -84,6 +72,7 @@ npm run dev:web
 
 - [架构与关键决策](docs/architecture.md)：模块边界、持久化语义、运行环境和故障处理。
 - [M0 服务与协议](docs/decisions/0001-m0-contract.md)：已实现的健康探针及后续协议约定。
+- [协作保存与故障恢复](docs/decisions/0002-collaboration-storage.md) 记录了连接协议、权限和重试约定。
 - [开发路线与验收](docs/roadmap.md)：阶段范围、首批工作和交付门槛。
 - [协作约定](CONTRIBUTING.md)：认领任务、提交变更和验证方式。
 

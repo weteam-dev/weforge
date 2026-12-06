@@ -1,5 +1,8 @@
 import { createServer, type ServerResponse } from "node:http";
 import pg from "pg";
+import { migrateJournal } from "./collab/journal.ts";
+import { attachCollaboration } from "./collab/socket.ts";
+import { workspaceAccess } from "./collab/access.ts";
 import {
   healthPaths,
   runnerReadinessSchema,
@@ -35,6 +38,16 @@ database?.on("error", () =>
   console.error("An idle database connection closed"),
 );
 
+// Share initialization between concurrent readiness checks and connections.
+// A failed migration can be retried when PostgreSQL becomes available again.
+let schemaReady: Promise<void> | undefined;
+function ensureSchema(pool: pg.Pool) {
+  return (schemaReady ??= migrateJournal(pool).catch((error) => {
+    schemaReady = undefined;
+    throw error;
+  }));
+}
+
 function send(response: ServerResponse, code: number, body: object) {
   response.writeHead(code, {
     "Content-Type": "application/json; charset=utf-8",
@@ -46,6 +59,7 @@ function send(response: ServerResponse, code: number, body: object) {
 async function databaseReady() {
   if (!database) return false;
   try {
+    await ensureSchema(database);
     await database.query("SELECT 1");
     return true;
   } catch {
@@ -100,11 +114,21 @@ const server = createServer(async (request, response) => {
   send(response, result.status === "ready" ? 200 : 503, result);
 });
 
+function collaboration(pool: pg.Pool) {
+  const authorize = workspaceAccess(pool);
+  return attachCollaboration(server, pool, async (request, key, client) => {
+    await ensureSchema(pool);
+    return authorize(request, key, client);
+  });
+}
+const closeCollaboration = database && collaboration(database);
+
 server.listen(port, "127.0.0.1", () => {
   console.info(`API listening at http://127.0.0.1:${port}`);
 });
 
 function shutdown() {
+  closeCollaboration?.();
   server.close(() => {
     void database?.end();
   });

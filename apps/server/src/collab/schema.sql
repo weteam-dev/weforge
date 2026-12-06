@@ -1,0 +1,50 @@
+-- Serialize first-time setup when several API processes start together.
+SELECT pg_advisory_xact_lock(hashtextextended('weforge_collab.bootstrap', 0));
+
+CREATE SCHEMA IF NOT EXISTS weforge_collab;
+
+CREATE TABLE IF NOT EXISTS weforge_collab.sessions (
+    token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32),
+    user_id uuid NOT NULL,
+    expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS weforge_collab.memberships (
+    workspace_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    role text NOT NULL CHECK (role IN ('owner', 'editor', 'viewer')),
+    PRIMARY KEY (workspace_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS weforge_collab.documents (
+    workspace_id uuid NOT NULL,
+    file_id uuid NOT NULL,
+    revision bigint NOT NULL DEFAULT 0 CHECK (revision >= 0),
+    checkpoint_revision bigint NOT NULL DEFAULT 0 CHECK (checkpoint_revision >= 0),
+    checkpoint bytea,
+    deleted boolean NOT NULL DEFAULT false,
+    PRIMARY KEY (workspace_id, file_id),
+    CHECK (checkpoint_revision <= revision),
+    CHECK ((checkpoint_revision = 0) = (checkpoint IS NULL))
+);
+
+CREATE TABLE IF NOT EXISTS weforge_collab.updates (
+    workspace_id uuid NOT NULL,
+    file_id uuid NOT NULL,
+    revision bigint NOT NULL CHECK (revision > 0),
+    update_bytes bytea NOT NULL,
+    PRIMARY KEY (workspace_id, file_id, revision),
+    FOREIGN KEY (workspace_id, file_id)
+        REFERENCES weforge_collab.documents (workspace_id, file_id)
+);
+
+CREATE TABLE IF NOT EXISTS weforge_collab.receipts (
+    workspace_id uuid NOT NULL,
+    file_id uuid NOT NULL,
+    update_id uuid NOT NULL,
+    revision bigint NOT NULL CHECK (revision > 0),
+    payload_sha256 bytea NOT NULL CHECK (octet_length(payload_sha256) = 32),
+    PRIMARY KEY (workspace_id, file_id, update_id),
+    FOREIGN KEY (workspace_id, file_id)
+        REFERENCES weforge_collab.documents (workspace_id, file_id)
+);

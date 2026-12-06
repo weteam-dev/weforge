@@ -53,6 +53,8 @@ npm run test:health
 
 健康检查测试默认要求 PostgreSQL 和 Runner 都可用。模拟数据库断开时设置 `EXPECT_DATABASE=0`，模拟 Runner 断开时设置 `EXPECT_RUNNER=0`，再运行 `npm run test:health`。CI 也会验证数据库断开及两个依赖同时断开的情况。
 
+测试协作服务时，将 `TEST_DATABASE_URL` 指向专用 PostgreSQL 测试库，再运行 `npm run test:collab`。测试会初始化表，创建独立工作区并自行启动和重启 API。
+
 ## PR 完成标准
 
 变更解决对应 Issue 的验收项；实际执行的检查有记录；接口、配置或用户行为变化已同步文档。尚未实现的能力以计划描述，避免标成已完成。
