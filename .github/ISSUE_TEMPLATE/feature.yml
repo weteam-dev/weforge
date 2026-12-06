@@ -1,0 +1,31 @@
+name: 功能与工程任务
+description: 提出一项具有明确产出和验收标准的开发任务。
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标与使用场景
+      description: 谁在什么情况下需要这项能力？完成后会发生什么？
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围与依赖
+      description: 涉及哪些模块、依赖哪些 Issue？协议或数据是否发生变化？
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      description: 用可观察的行为或结果说明何时完成。
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: 验证与故障场景
+      description: 如何复现和验证？是否涉及并发、断线、重启或权限？
