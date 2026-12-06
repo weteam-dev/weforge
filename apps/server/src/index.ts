@@ -1,5 +1,6 @@
 import { createServer, type ServerResponse } from "node:http";
 import pg from "pg";
+import { createAuthHandler, readAuthConfig } from "./auth/http.ts";
 import { migrateJournal } from "./collab/journal.ts";
 import { attachCollaboration } from "./collab/socket.ts";
 import { workspaceAccess } from "./collab/access.ts";
@@ -94,8 +95,19 @@ async function readiness(): Promise<ApiReadiness> {
   };
 }
 
+const handleAuth = createAuthHandler(
+  database,
+  readAuthConfig(),
+  fetch,
+  ensureSchema,
+);
+
 const server = createServer(async (request, response) => {
   const path = request.url?.split("?", 1)[0];
+  if (path?.startsWith("/api/v1/auth/")) {
+    await handleAuth(request, response);
+    return;
+  }
   if (path !== healthPaths.apiLive && path !== healthPaths.apiReady) {
     send(response, 404, { code: "NOT_FOUND" });
     return;

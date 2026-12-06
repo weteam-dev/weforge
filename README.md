@@ -4,7 +4,7 @@
 
 发一个链接，团队成员就能进入同一个工作区，一起编辑代码、打开终端、运行服务和查看预览。WeForge 的工程重点是协作一致性、运行环境管理，以及故障发生后的可恢复性。
 
-> 当前已完成工程骨架和单实例协作保存服务。浏览器首页可查看服务状态，双客户端的断线重连和保存恢复已有集成测试。GitHub 登录和浏览器编辑器仍在开发计划中。
+> 当前已支持 GitHub 组织成员登录和单实例协作保存。浏览器首页可查看服务状态，双客户端的断线重连和保存恢复已有集成测试。首页登录入口由 #13 跟进，浏览器编辑器仍在开发计划中。
 
 ## 本地启动
 
@@ -21,7 +21,15 @@ npm run dev
 
 浏览器访问终端显示的地址，默认是 `http://127.0.0.1:5173`。状态页可刷新 API、PostgreSQL 和 Runner 的检查结果。也可访问 `http://127.0.0.1:3001/api/healthz` 和 `http://127.0.0.1:3001/api/readyz`。
 
-如果已有 PostgreSQL，将 `DATABASE_URL` 指向开发数据库，再运行 `npm run dev -- --external-db`。API 首次就绪检查或协作连接会创建所需表。可在 `infra/dev/.env` 配置端口，修改 `POSTGRES_PORT` 或 `RUNNER_PORT` 时同步更新对应 URL。
+如果已有 PostgreSQL，将 `DATABASE_URL` 指向开发数据库，再运行 `npm run dev -- --external-db`。API 首次就绪检查、登录请求或协作连接会创建所需表。可在 `infra/dev/.env` 配置端口，修改 `POSTGRES_PORT` 或 `RUNNER_PORT` 时同步更新对应 URL。
+
+### 启用 GitHub 登录（可选）
+
+1. 在 GitHub 的 Developer settings → OAuth Apps 创建本地开发用的 OAuth App。Homepage URL 填 `http://127.0.0.1:5173`，Authorization callback URL 填 `http://127.0.0.1:5173/api/v1/auth/github/callback`。
+2. 在本机 `infra/dev/.env` 中填入 `GITHUB_CLIENT_ID` 和 `GITHUB_CLIENT_SECRET`，设置 `GITHUB_ORGANIZATION=weteam-dev`、`APP_ORIGIN=http://127.0.0.1:5173`，然后重启开发服务。如果网页使用其他端口，同步修改这两个 GitHub 地址和 `APP_ORIGIN`。
+3. 用浏览器打开 `http://127.0.0.1:5173/api/v1/auth/github`。允许读取组织成员身份后，已加入组织的成员会回到首页。打开 `/api/v1/auth/session` 可以看到当前用户名。组织启用了第三方应用限制时，需由组织所有者批准这个 OAuth App。
+
+省略 OAuth 凭据仍可使用服务状态页。组织资格在登录时检查，会话有效期为 8 小时，退出会立即撤销当前会话。接口约定见[登录与会话](docs/decisions/0003-github-session.md)。
 
 ## 第一版做成什么
 

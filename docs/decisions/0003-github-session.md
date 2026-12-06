@@ -1,0 +1,16 @@
+# 0003 · GitHub 登录与会话
+
+HTTP 与协作 WebSocket 共用 PostgreSQL 中的会话。登录成功表示用户在登录时属于允许的 GitHub 组织。访问具体工作区仍需该工作区的成员记录。
+
+| 浏览器请求 | 结果 |
+| --- | --- |
+| `GET /api/v1/auth/github` | 设置临时 cookie 并跳转到 GitHub 授权页 |
+| `GET /api/v1/auth/github/callback` | 核对发起登录的浏览器，向 GitHub 换取令牌并验证组织成员身份，成功后跳回 `APP_ORIGIN` 首页 |
+| `GET /api/v1/auth/session` | 返回 `{"user":{"login":"用户名"}}` 或 `{"user":null}`。未启用登录时返回 503 |
+| `POST /api/v1/auth/logout` | 要求浏览器的 `Origin` 等于 `APP_ORIGIN`。撤销当前会话并清除 cookie 后返回 204 |
+
+每次登录生成独立的 state、浏览器 cookie 和 PKCE verifier。登录尝试在 10 分钟内有效，数据库原子消费匹配的 state 和 cookie 后才允许兑换授权码。回调地址与最终跳转地址都取自配置。拒绝授权或遇到上游故障时，用户可以重新发起登录。
+
+服务端通过 GitHub 的数字 ID 关联本地用户，改名后仍能访问原有工作区。GitHub 访问令牌仅用于此次成员和身份查询。浏览器持有随机的 WeForge 会话 cookie，数据库保存摘要，便于退出时立即撤销。相比自包含令牌，这种方式可以直接复用协作服务的撤权检查。会话固定 8 小时有效，组织成员变更在下次登录时核验，工作区成员权限则在每次协作授权时读取。HTTPS 下 cookie 带有 Secure，所有环境均使用 HttpOnly 和 SameSite=Lax。
+
+对专用 PostgreSQL 运行 `npm run test:collab`，以模拟的 GitHub 响应验证登录和拒绝流程、会话撤销及工作区访问。真实账号的浏览器验证需要在本地配置 OAuth App，步骤见[项目首页](../../README.md)。
