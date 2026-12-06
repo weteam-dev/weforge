@@ -1,0 +1,29 @@
+{
+  "name": "weforge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": "^24.0.0",
+    "npm": "^11.0.0"
+  },
+  "scripts": {
+    "dev:web": "npm run dev --workspace @weforge/web --",
+    "dev:server": "node --watch --env-file-if-exists=infra/dev/.env apps/server/src/index.ts",
+    "start:server": "node --env-file-if-exists=infra/dev/.env apps/server/src/index.ts",
+    "build": "npm run build --workspace @weforge/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "format": "prettier --write package.json tsconfig.json apps packages scripts infra/dev/compose.yaml .github/workflows/ci.yml",
+    "format:check": "prettier --check package.json tsconfig.json apps packages scripts infra/dev/compose.yaml .github/workflows/ci.yml",
+    "test:health": "node --env-file-if-exists=infra/dev/.env --test scripts/health.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "prettier": "^3.7.0",
+    "typescript": "~5.9.0"
+  }
+}

@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: services/runner/go.mod
+          cache: false
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Check and build Runner
+        working-directory: services/runner
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go build -o "$RUNNER_TEMP/weforge-runner" .
+      - name: Start local services
+        run: |
+          cp infra/dev/.env.example infra/dev/.env
+          docker compose --env-file infra/dev/.env -f infra/dev/compose.yaml up -d --wait
+          "$RUNNER_TEMP/weforge-runner" > "$RUNNER_TEMP/weforge-runner.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/weforge-runner.pid"
+          npm run start:server > "$RUNNER_TEMP/weforge-api.log" 2>&1 &
+          curl --fail --silent --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:3001/api/readyz
+      - run: npm run test:health
+      - name: Verify database outage
+        run: |
+          docker compose --env-file infra/dev/.env -f infra/dev/compose.yaml stop postgres
+          EXPECT_DATABASE=0 npm run test:health
+      - name: Verify simultaneous dependency outage
+        run: |
+          kill "$(cat "$RUNNER_TEMP/weforge-runner.pid")"
+          EXPECT_DATABASE=0 EXPECT_RUNNER=0 npm run test:health
+      - name: Show service logs on failure
+        if: failure()
+        run: |
+          tail -100 "$RUNNER_TEMP/weforge-api.log" "$RUNNER_TEMP/weforge-runner.log" || true
+          docker compose -f infra/dev/compose.yaml logs --tail 100
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose -f infra/dev/compose.yaml down --volumes
