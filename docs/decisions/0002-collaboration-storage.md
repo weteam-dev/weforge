@@ -1,6 +1,6 @@
 # 协作保存与故障恢复
 
-单个 API 进程负责 WebSocket 房间，PostgreSQL 保存文件状态。[GitHub 登录](0003-github-session.md)签发协作服务使用的会话。工作区与成员管理、浏览器编辑器和文件树在 #3、#4 中跟进。集成测试自行创建文档、成员关系和有期限的会话。
+单个 API 进程负责 WebSocket 房间，PostgreSQL 保存文件状态。[GitHub 登录](0003-github-session.md)签发协作服务使用的会话。浏览器按稳定的文件 ID 打开根目录文件，同一工作区的 HTTP 和 WebSocket 操作读取同一套数据库成员关系。创建工作区时，工作区记录、所有者权限和默认的 `README.md` 在一个事务中写入。
 
 同源客户端连接 `/api/v1/workspaces/{workspaceId}/files/{fileId}/collab`，使用 `weforge_session` cookie。数据库仅保存随机会话令牌的 SHA-256 摘要。服务端在加入房间、交付快照和向其他连接广播前检查工作区权限。写入事务持有会话和成员记录的共享锁，使撤权和编辑具有确定的先后顺序。闲置连接每 30 秒重新检查权限。
 

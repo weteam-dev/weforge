@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Pool, PoolClient } from "pg";
 import * as Y from "yjs";
+import { transaction } from "../database.ts";
 
 export interface DocumentKey {
   workspaceId: string;
@@ -56,7 +57,7 @@ export class CollaborationJournal {
 
   async create(key: DocumentKey): Promise<void> {
     const ids = [key.workspaceId, key.fileId];
-    await this.#transaction("write", async (client) => {
+    await transaction(this.#pool, "write", async (client) => {
       await client.query(
         `
         INSERT INTO weforge_collab.documents (workspace_id, file_id)
@@ -83,7 +84,7 @@ export class CollaborationJournal {
     const bytes = Buffer.from(update);
     const digest = createHash("sha256").update(bytes).digest();
 
-    return this.#transaction("write", async (client) => {
+    return transaction(this.#pool, "write", async (client) => {
       await authorize?.(client);
       const document = await this.#document(client, ids, true);
       const receipt = (
@@ -147,7 +148,7 @@ export class CollaborationJournal {
 
   async recover(key: DocumentKey): Promise<RecoveryState> {
     const ids = [key.workspaceId, key.fileId];
-    return this.#transaction("snapshot", async (client) => {
+    return transaction(this.#pool, "snapshot", async (client) => {
       const document = await this.#document(client, ids, false);
       return {
         revision: BigInt(document.revision),
@@ -158,7 +159,7 @@ export class CollaborationJournal {
 
   async compact(key: DocumentKey): Promise<bigint> {
     const ids = [key.workspaceId, key.fileId];
-    return this.#transaction("write", async (client) => {
+    return transaction(this.#pool, "write", async (client) => {
       const document = await this.#document(client, ids, true);
       const revision = BigInt(document.revision);
       if (document.revision === document.checkpoint_revision) return revision;
@@ -191,7 +192,7 @@ export class CollaborationJournal {
 
   async tombstone(key: DocumentKey): Promise<void> {
     const ids = [key.workspaceId, key.fileId];
-    await this.#transaction("write", async (client) => {
+    await transaction(this.#pool, "write", async (client) => {
       const result = await client.query(
         `
         UPDATE weforge_collab.documents SET deleted = true
@@ -251,33 +252,5 @@ export class CollaborationJournal {
     if (observedRevision !== BigInt(document.revision))
       throw new Error("Document journal is incomplete");
     return Y.mergeUpdates(updates);
-  }
-
-  async #transaction<T>(
-    mode: "write" | "snapshot",
-    operation: (client: PoolClient) => Promise<T>,
-  ): Promise<T> {
-    const client = await this.#pool.connect();
-    let discard = false;
-    try {
-      if (mode === "write") {
-        await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
-        await client.query("SET LOCAL synchronous_commit = on");
-      } else {
-        await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
-      }
-      const result = await operation(client);
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      try {
-        await client.query("ROLLBACK");
-      } catch {
-        discard = true;
-      }
-      throw error;
-    } finally {
-      client.release(discard);
-    }
   }
 }

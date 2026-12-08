@@ -30,6 +30,12 @@ CREATE TABLE IF NOT EXISTS weforge_collab.memberships (
     role text NOT NULL CHECK (role IN ('owner', 'editor', 'viewer')),
     PRIMARY KEY (workspace_id, user_id)
 );
+CREATE INDEX IF NOT EXISTS memberships_user ON weforge_collab.memberships (user_id);
+
+CREATE TABLE IF NOT EXISTS weforge_collab.workspaces (
+    workspace_id uuid PRIMARY KEY,
+    name text NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS weforge_collab.documents (
     workspace_id uuid NOT NULL,
@@ -42,6 +48,12 @@ CREATE TABLE IF NOT EXISTS weforge_collab.documents (
     CHECK (checkpoint_revision <= revision),
     CHECK ((checkpoint_revision = 0) = (checkpoint IS NULL))
 );
+
+-- Older journals only knew file IDs. Expose those IDs as fallback names
+-- without changing the keys referenced by updates, checkpoints or receipts.
+ALTER TABLE weforge_collab.documents ADD COLUMN IF NOT EXISTS name text;
+CREATE UNIQUE INDEX IF NOT EXISTS documents_active_name ON weforge_collab.documents
+    (workspace_id, COALESCE(name, file_id::text)) WHERE NOT deleted;
 
 CREATE TABLE IF NOT EXISTS weforge_collab.updates (
     workspace_id uuid NOT NULL,

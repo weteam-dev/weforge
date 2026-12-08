@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 const authPath = "/api/v1/auth";
 const timeoutMs = 5_000;
 
-type Session =
+export type Session =
   | { kind: "loading" }
   | { kind: "unavailable" }
   | { kind: "signedOut" }
@@ -27,10 +27,8 @@ function readSession(payload: unknown): Session {
   return { kind: "unavailable" };
 }
 
-export function Account() {
+export function useSession() {
   const [session, setSession] = useState<Session>({ kind: "loading" });
-  const [signingOut, setSigningOut] = useState(false);
-  const [logoutFailed, setLogoutFailed] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,7 +53,53 @@ export function Account() {
     return () => controller.abort();
   }, []);
 
+  return { session, setSession };
+}
+
+const returnPathKey = "weforge.loginReturn";
+const workspacePath = /^\/workspaces\/[\da-f-]+\/?$/i;
+
+export function rememberWorkspace() {
+  try {
+    sessionStorage.removeItem(returnPathKey);
+    if (workspacePath.test(location.pathname))
+      sessionStorage.setItem(
+        returnPathKey,
+        location.pathname + location.search,
+      );
+  } catch {
+    /* Storage may be disabled for this browser. */
+  }
+}
+
+export function restoreWorkspace() {
+  try {
+    const saved = sessionStorage.getItem(returnPathKey);
+    sessionStorage.removeItem(returnPathKey);
+    if (!saved || location.pathname !== "/") return;
+    const url = new URL(saved, location.origin);
+    if (url.origin === location.origin && workspacePath.test(url.pathname))
+      location.replace(url.pathname + url.search);
+  } catch {
+    /* Without a return path the dashboard is still available. */
+  }
+}
+
+export function Account({
+  session,
+  onLogout,
+  dirty,
+}: {
+  session: Session;
+  onLogout: () => void;
+  dirty: boolean;
+}) {
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+
   async function logout() {
+    if (dirty && !window.confirm("还有尚未保存的修改，确定要退出登录吗？"))
+      return;
     setSigningOut(true);
     setLogoutFailed(false);
     try {
@@ -65,7 +109,7 @@ export function Account() {
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!response.ok) throw new Error("Logout failed");
-      setSession({ kind: "signedOut" });
+      onLogout();
     } catch {
       setLogoutFailed(true);
     } finally {
@@ -82,7 +126,11 @@ export function Account() {
         <span role="status">登录暂不可用</span>
       )}
       {session.kind === "signedOut" && (
-        <a className="account-action" href={`${authPath}/github`}>
+        <a
+          className="button primary"
+          href={`${authPath}/github`}
+          onClick={rememberWorkspace}
+        >
           <Github aria-hidden="true" size={16} />
           使用 GitHub 登录
         </a>
@@ -90,10 +138,11 @@ export function Account() {
       {session.kind === "signedIn" && (
         <>
           <span className="account-login" title={session.login}>
+            <Github aria-hidden="true" size={16} />
             {session.login}
           </span>
           <button
-            className="account-action"
+            className="button quiet"
             type="button"
             disabled={signingOut}
             onClick={() => void logout()}
