@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pool } from "pg";
+import { fail, sendJson } from "../http.ts";
 import { authorizationUrl, githubMember, type AuthConfig } from "./github.ts";
 import {
   createLoginAttempt,
@@ -11,7 +11,7 @@ import {
   revokeSession,
   sessionToken,
   sessionTtlSeconds,
-  sessionUser,
+  sessionIdentity,
 } from "./store.ts";
 export { readAuthConfig, type AuthConfig } from "./github.ts";
 
@@ -33,17 +33,6 @@ function cookie(
 ) {
   const path = name === bindingName ? prefix + "github/callback" : "/";
   return `${name}=${value}; Path=${path}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${config.origin.startsWith("https:") ? "; Secure" : ""}`;
-}
-
-function json(response: ServerResponse, status: number, value: object) {
-  response.writeHead(status, {
-    "Content-Type": "application/json; charset=utf-8",
-  });
-  response.end(JSON.stringify(value));
-}
-
-function fail(response: ServerResponse, status: number, code: string) {
-  json(response, status, { code, requestId: randomUUID() });
 }
 
 export function createAuthHandler(
@@ -75,8 +64,10 @@ export function createAuthHandler(
         return fail(response, 403, "FORBIDDEN");
       await ensureReady?.(pool);
       if (path === prefix + "session") {
-        const user = await sessionUser(pool, previous);
-        return json(response, 200, { user });
+        const identity = await sessionIdentity(pool, previous);
+        return sendJson(response, 200, {
+          user: identity && { login: identity.login },
+        });
       }
       if (path === prefix + "logout") {
         await revokeSession(pool, previous);

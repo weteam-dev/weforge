@@ -1,9 +1,12 @@
-import { createServer, type ServerResponse } from "node:http";
+import { createServer } from "node:http";
 import pg from "pg";
 import { createAuthHandler, readAuthConfig } from "./auth/http.ts";
 import { migrateJournal } from "./collab/journal.ts";
 import { attachCollaboration } from "./collab/socket.ts";
 import { workspaceAccess } from "./collab/access.ts";
+import { createWorkspaceHandler } from "./workspaces.ts";
+import { sendJson } from "./http.ts";
+import { workspacesPath } from "@weforge/protocol/workspaces";
 import {
   healthPaths,
   runnerReadinessSchema,
@@ -49,14 +52,6 @@ function ensureSchema(pool: pg.Pool) {
   }));
 }
 
-function send(response: ServerResponse, code: number, body: object) {
-  response.writeHead(code, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store",
-  });
-  response.end(JSON.stringify(body));
-}
-
 async function databaseReady() {
   if (!database) return false;
   try {
@@ -95,10 +90,11 @@ async function readiness(): Promise<ApiReadiness> {
   };
 }
 
-const handleAuth = createAuthHandler(
+const authConfig = readAuthConfig();
+const handleAuth = createAuthHandler(database, authConfig, fetch, ensureSchema);
+const handleWorkspaces = createWorkspaceHandler(
   database,
-  readAuthConfig(),
-  fetch,
+  authConfig?.origin,
   ensureSchema,
 );
 
@@ -108,22 +104,26 @@ const server = createServer(async (request, response) => {
     await handleAuth(request, response);
     return;
   }
+  if (path === workspacesPath || path?.startsWith(workspacesPath + "/")) {
+    await handleWorkspaces(request, response);
+    return;
+  }
   if (path !== healthPaths.apiLive && path !== healthPaths.apiReady) {
-    send(response, 404, { code: "NOT_FOUND" });
+    sendJson(response, 404, { code: "NOT_FOUND" });
     return;
   }
   if (request.method !== "GET") {
     response.setHeader("Allow", "GET");
-    send(response, 405, { code: "METHOD_NOT_ALLOWED" });
+    sendJson(response, 405, { code: "METHOD_NOT_ALLOWED" });
     return;
   }
   if (path === healthPaths.apiLive) {
-    send(response, 200, { status: "ok" });
+    sendJson(response, 200, { status: "ok" });
     return;
   }
 
   const result = await readiness();
-  send(response, result.status === "ready" ? 200 : 503, result);
+  sendJson(response, result.status === "ready" ? 200 : 503, result);
 });
 
 function collaboration(pool: pg.Pool) {

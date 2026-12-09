@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
 export const loginTtlSeconds = 600;
 export const sessionTtlSeconds = 8 * 60 * 60;
@@ -99,15 +99,17 @@ export async function createSession(
   return token;
 }
 
-export async function sessionUser(
-  pool: Pool,
+export async function sessionIdentity(
+  pool: Pool | PoolClient,
   token: string | null,
-): Promise<{ login: string } | null> {
+  lock = false,
+): Promise<{ id: string; login: string } | null> {
   if (!validToken(token)) return null;
-  const result = await pool.query<{ login: string }>(
-    `SELECT u.login FROM weforge_collab.sessions s
+  const result = await pool.query<{ id: string; login: string }>(
+    `SELECT u.user_id AS id, u.login FROM weforge_collab.sessions s
      JOIN weforge_collab.github_users u ON u.user_id = s.user_id
-     WHERE s.token_hash = $1 AND s.expires_at > clock_timestamp()`,
+     WHERE s.token_hash = $1 AND s.expires_at > clock_timestamp()
+     ${lock ? "FOR SHARE OF s" : ""}`,
     [tokenHash(token)],
   );
   return result.rows[0] ?? null;
