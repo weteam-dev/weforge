@@ -21,16 +21,77 @@ body {
 .topbar-content {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   min-height: 58px;
   max-width: 896px;
   margin: auto;
-  padding: 0 24px;
+  padding: 8px 24px;
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-weight: 700;
 }
 
-.topbar-content svg {
+.topbar-brand svg {
   color: #087060;
+}
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+  min-width: 0;
+  margin-inline-start: auto;
+  color: #4c5e58;
+  font-size: 14px;
+}
+
+.account-login {
+  min-width: 0;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account .account-action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: auto;
+  min-height: 40px;
+  padding: 6px 10px;
+  color: #244b43;
+  background: white;
+  border: 1px solid #c8d7d1;
+  border-radius: 6px;
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.account .account-action:hover:not(:disabled) {
+  background: #e9f4ef;
+}
+
+.account-action:focus-visible {
+  outline: 2px solid #087060;
+  outline-offset: 2px;
+}
+
+.account-error {
+  flex-basis: 100%;
+  color: #a33a28;
+  text-align: end;
 }
 
 main {
